@@ -6,6 +6,7 @@
 #include <glfw/glfw3.h>
 #include <glm/glm.hpp>
 #include "transform.h"
+#include "camera.h"
 
 #define WINDOW_WIDTH 800
 #define WINDOW_HEIGHT 800
@@ -39,6 +40,21 @@ struct Vertex {
   }
 };
 
+struct PersProjInfo {
+  float FOV = 0.0f;
+  float Width = 0.0f;
+  float Height = 0.0f;
+  float zNear = 0.0f;
+  float zFar = 0.0f;
+};
+
+float FOV = 90.f;
+float zNear = 1.f;
+float zFar = 10.f;
+PersProjInfo persProjInfo = { FOV, WINDOW_WIDTH, WINDOW_HEIGHT, zNear, zFar };
+
+static mat4 persProjTransform(const PersProjInfo& p);
+
 class Engine {
 public:
   Engine();
@@ -63,6 +79,8 @@ private:
   GLuint cubeIBO = -1;
   Transform cubeTransform;
 
+  Camera mainCam;
+
   GLint mvpLocation;
   GLint timeLocation;
 
@@ -82,6 +100,8 @@ Engine::Engine() {
   windowHeight = WINDOW_HEIGHT;
 
   cubeTransform = Transform();
+
+  mainCam = Camera();
 }
 
 Engine::~Engine() {
@@ -124,12 +144,21 @@ bool Engine::init() {
 
   glfwSetWindowUserPointer(window, this);
 
-  auto func = [](GLFWwindow* w, int x, int y)
+  auto resizefunc = [](GLFWwindow* w, int x, int y)
   {
     static_cast<Engine*>(glfwGetWindowUserPointer(w))->resizeWindow(w, x, y);
   };
 
-  glfwSetFramebufferSizeCallback(window, func);
+  glfwSetFramebufferSizeCallback(window, resizefunc);
+
+  auto inputfunc = [](GLFWwindow* w, int key, int scancode, int action, int mods)
+  {
+    static_cast<Engine*>(glfwGetWindowUserPointer(w))->mainCam.onKeyboard(w, key, scancode, action, mods);
+  };
+
+  glfwSetKeyCallback(window, inputfunc);
+
+
   GLclampf red = 0.0f, green = 0.0f, blue = 0.0f, alpha = 0.0f;
   glClearColor(red, green, blue, alpha);
 
@@ -323,45 +352,19 @@ bool Engine::addShader(GLuint shaderProgram, const char *pShaderText, GLenum sha
 void Engine::render() {
   glClear(GL_COLOR_BUFFER_BIT);
 
-  float rotSpeed = 1.f * deltaTime;
+  float YRotationAngle = 1.f;
 
-  cubeTransform.rotate(0.f, rotSpeed, 0.f);
-  glm::mat4 world = cubeTransform.getMatrix();
+  cubeTransform.rotate(0.f, YRotationAngle, 0.f);
+  const mat4 world = cubeTransform.getMatrix();
 
-  glm::vec3 camPos(0.0f, 0.0f, 0.0f);
+  const mat4 view = mainCam.getMatrix();
 
-  glm::vec3 u(1.0f, 0.0f, 0.0f);
-  glm::vec3 v(0.0f, 1.0f, 0.0f);
-  glm::vec3 n(0.0f, 0.0f, 1.0f);
+  // vec3 camPos = mainCam.getPosition();
+  // cout << camPos.x << ", " << camPos.y << ", " << camPos.z << endl;
 
-  glm::mat4 camera(u.x,       v.x,       n.x,       0.0f,
-                   u.y,       v.y,       n.y,        0.0f,
-                   u.z,       v.z,       n.z,       0.0f,
-                   -camPos.x, -camPos.y, -camPos.z, 1.0f);
+  const mat4 projection = persProjTransform(persProjInfo);
 
-  float FOV = 90.0f;
-  float tanHalfFOV = glm::tan(glm::radians(FOV / 2.0f));
-  float d = 1.0f/tanHalfFOV;
-
-  float ar = (float)windowWidth / (float)windowHeight;
-
-  float nearZ = 1.0f;
-  float farZ = 10.0f;
-
-  float zRange = nearZ - farZ;
-  float a = (-farZ - nearZ)/zRange;
-  float b = (2*farZ*nearZ)/zRange;
-
-  glm::mat4x4 projection = glm::mat4x4(d/ar, 0.0f, 0.0f, 0.0f,
-                                       0.0f, d,    0.0f,  0.0f,
-                                       0.0f, 0.0f, a,    1.0f,
-                                       0.0f, 0.0f, b,    0.0f);
-
-  glm::mat4x4 mvp = projection * camera * world;
-  // glm::mat4x4 transform = glm::mat4x4(1.0f, 0.0f, 0.0f, 0.0f,
-  //                                     0.0f, 1.0f, 0.0f, 0.0f,
-  //                                     0.0f, 0.0f, 1.0f, 0.0f,
-  //                                     0.0f, 0.0f, 0.0f, 1.0f);
+  mat4 mvp = projection * view * world;
 
   glUniform1f(timeLocation, time);
   glUniformMatrix4fv(mvpLocation, 1, GL_FALSE, &mvp[0][0]);
@@ -428,4 +431,20 @@ static bool readFile(const char* filename, string& outfile) {
   }
 
   return ret;
+}
+
+static mat4 persProjTransform(const PersProjInfo& p) {
+  const float zRange = p.zNear - p.zFar;
+  const float tanHalfFOV = glm::tan(glm::radians(p.FOV / 2.0f));
+  const float ar = p.Width / p.Height;
+  const float d = 1.f / tanHalfFOV;
+  const float a = (-p.zFar - p.zNear)/zRange;
+  const float b = (2*p.zFar*p.zNear)/zRange;
+
+  glm::mat4x4 projection = glm::mat4x4(d/ar, 0.0f, 0.0f, 0.0f,
+                                       0.0f, d,    0.0f,  0.0f,
+                                       0.0f, 0.0f, a,    1.0f,
+                                       0.0f, 0.0f, b,    0.0f);
+
+  return projection;
 }
