@@ -2,7 +2,8 @@
 #include <format>
 #include <iostream>
 #include <fstream>
-#include <GL/glew.h>
+#include <unistd.h>
+#include <glad/glad.h>
 #include <glfw/glfw3.h>
 #include <glm/glm.hpp>
 #include "transform.h"
@@ -118,9 +119,10 @@ Engine::~Engine() {
 }
 
 bool Engine::init() {
+  if(glfwPlatformSupported(GLFW_PLATFORM_WAYLAND)) glfwInitHint(GLFW_PLATFORM, GLFW_PLATFORM_WAYLAND);
   glfwInit();
   glfwWindowHint(GLFW_CONTEXT_VERSION_MAJOR, 4);
-  glfwWindowHint(GLFW_CONTEXT_VERSION_MINOR, 6);
+  glfwWindowHint(GLFW_CONTEXT_VERSION_MINOR, 5);
   glfwWindowHint(GLFW_OPENGL_PROFILE, GLFW_OPENGL_CORE_PROFILE);
   glfwWindowHint(GLFW_POSITION_X, 900);
   glfwWindowHint(GLFW_POSITION_Y, 400);
@@ -134,9 +136,8 @@ bool Engine::init() {
   }
   glfwMakeContextCurrent(window);
 
-  GLenum res = glewInit();
-  if (res != GLEW_OK) {
-    cout << "Failed to initialize GLEW" << endl;
+  if (!gladLoadGLLoader((GLADloadproc)glfwGetProcAddress)) {
+    cout << "Failed to initialize GLAD" << endl;
     return false;
   }
 
@@ -159,7 +160,7 @@ bool Engine::init() {
   glfwSetKeyCallback(window, inputfunc);
 
 
-  GLclampf red = 0.0f, green = 0.0f, blue = 0.0f, alpha = 0.0f;
+  GLclampf red = 0.0f, green = 0.0f, blue = 0.0f, alpha = 1.0f;
   glClearColor(red, green, blue, alpha);
 
   glEnable(GL_CULL_FACE);
@@ -185,6 +186,7 @@ void Engine::mainloop() {
   while (!glfwWindowShouldClose(window)) {
     // input
     processInput(window);
+    processTime();
 
     // render
     render();

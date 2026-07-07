@@ -9,8 +9,9 @@ link_directories($ENV{OPENGL_PATH}/lib)
 add_executable(typish main.cpp
         transform.cpp
         transform.h
-        Camera.cpp
+        camera.cpp
         camera.h
+        glad.c
 )
 
-target_link_libraries(typish glfw3 opengl32 glew32)
+target_link_libraries(typish glfw3 GL GLEW)
