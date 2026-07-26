@@ -12,6 +12,9 @@ add_executable(typish main.cpp
         camera.cpp
         camera.h
         glad.c
+        glmhelpers.h
+        quaternion.cpp
+        quaternion.h
 )
 
 target_link_libraries(typish glfw3 GL GLEW)

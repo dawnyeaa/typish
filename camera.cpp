@@ -3,36 +3,58 @@
 #include <format>
 #include <iostream>
 
+#include "glmhelpers.h"
+
 Camera::Camera() {
   transform = Transform();
-  transform.setPosition(0.f, 0.f, 0.f);
-  transform.setRotation(0.f, 0.f, 0.f);
+  transform.setPosition(vec3(0.f, 0.f, 2.f));
+  // transform.setRotation(Quaternion::angleAxis(45.f, glm::vec3up));
+  lastMousePos = glm::vec2zero;
 }
 
 void Camera::setPosition(float x, float y, float z) {
-  transform.setPosition(x, y, z);
+  transform.setPosition(vec3(x, y, z));
+}
+
+void Camera::updateFromInput(GLFWwindow *window, float deltaTime) {
+
+  auto moveDelta = vec3(0, 0, 0);
+  if (glfwGetKey(window, GLFW_KEY_W)) {
+    moveDelta += glm::normalize(glm::vecProjectOnPlane(transform.forward(), glm::vec3up));
+  }
+  if (glfwGetKey(window, GLFW_KEY_S)) {
+    moveDelta -= glm::normalize(glm::vecProjectOnPlane(transform.forward(), glm::vec3up));
+  }
+  if (glfwGetKey(window, GLFW_KEY_A)) {
+    moveDelta -= glm::normalize(glm::vecProjectOnPlane(transform.right(), glm::vec3up));
+  }
+  if (glfwGetKey(window, GLFW_KEY_D)) {
+    moveDelta += glm::normalize(glm::vecProjectOnPlane(transform.right(), glm::vec3up));
+  }
+  if (glfwGetKey(window, GLFW_KEY_SPACE)) {
+    moveDelta += glm::vec3up;
+  }
+  if (glfwGetKey(window, GLFW_KEY_LEFT_SHIFT)) {
+    moveDelta -= glm::vec3up;
+  }
+  transform.move(moveDelta * moveSpeed * deltaTime);
+
+  glm::vec<2, double> mousePos{};
+  glfwGetCursorPos(window, &mousePos.x, &mousePos.y);
+  auto mousePosF = static_cast<glm::vec<2, float>>(mousePos);
+  auto mouseDelta = mousePosF - lastMousePos;
+
+  // rotate camera with mouseDelta
+  mouseDelta *= moveSpeed * lookSpeed * deltaTime;
+  auto aim = -transform.forward();
+  aim = Quaternion::angleAxis(-mouseDelta.y, transform.right()) * Quaternion::angleAxis(-mouseDelta.x, glm::vec3up) * aim;
+  transform.setRotation(Quaternion::lookRotation(aim));
+
+  lastMousePos = mousePosF;
 }
 
 void Camera::onKeyboard(GLFWwindow *window, int key, int scancode, int action, int mods) {
   switch (key) {
-    case GLFW_KEY_UP:
-      transform.move(transform.forward() * moveSpeed);
-      break;
-    case GLFW_KEY_DOWN:
-      transform.move(-transform.forward() * moveSpeed);
-      break;
-    case GLFW_KEY_LEFT:
-      transform.move(-transform.right() * moveSpeed);
-      break;
-    case GLFW_KEY_RIGHT:
-      transform.move(transform.right() * moveSpeed);
-      break;
-    case GLFW_KEY_PAGE_UP:
-      transform.move(0.f, moveSpeed, 0.f);
-      break;
-    case GLFW_KEY_PAGE_DOWN:
-      transform.move(0.f, -moveSpeed, 0.f);
-      break;
     case GLFW_KEY_EQUAL:
       moveSpeed += 0.1f;
       std::cout << std::format("speed changed to {}", moveSpeed) << std::endl;
@@ -49,10 +71,8 @@ void Camera::onKeyboard(GLFWwindow *window, int key, int scancode, int action, i
   }
 }
 
-glm::mat4 Camera::getMatrix() {
-  glm::mat4 mat = transform.getMatrix();
-  mat[3] *= -1;
-  mat[3].w = 1;
+mat4 Camera::getMatrix() {
+  mat4 mat = transform.getInverseMatrix();
   return mat;
 }
 

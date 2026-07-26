@@ -12,13 +12,16 @@ public:
   void setPosition(float x, float y, float z);
 
   void onKeyboard(GLFWwindow* window, int key, int scancode, int action, int mods);
+  void updateFromInput(GLFWwindow* window, float deltaTime);
 
   vec3 getPosition();
 
-  glm::mat4 getMatrix();
+  mat4 getMatrix();
 private:
   Transform transform;
-  float moveSpeed = 1.f;
+  float moveSpeed = 5.f;
+  float lookSpeed = 10.f;
+  glm::vec2 lastMousePos;
 };
 
 #endif //CAMERA_H

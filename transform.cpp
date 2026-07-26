@@ -1,19 +1,24 @@
 ﻿#include "transform.h"
+#include "glmhelpers.h"
 
 void Transform::setPosition(float x, float y, float z) {
   position.x = x;
   position.y = y;
   position.z = z;
 
-  modelMatrixSet = false;
+  setMatricesDirty();
 }
 
-void Transform::setRotation(float x, float y, float z) {
-  rotation.x = x;
-  rotation.y = y;
-  rotation.z = z;
+void Transform::setPosition(vec3 pos) {
+  position = pos;
 
-  modelMatrixSet = false;
+  setMatricesDirty();
+}
+
+void Transform::setRotation(Quaternion q) {
+  rotation = q;
+
+  setMatricesDirty();
 }
 
 void Transform::setScale(float scale) {
@@ -21,7 +26,7 @@ void Transform::setScale(float scale) {
   this->scale.y = scale;
   this->scale.z = scale;
 
-  modelMatrixSet = false;
+  setMatricesDirty();
 }
 
 void Transform::setScale(float x, float y, float z) {
@@ -29,7 +34,23 @@ void Transform::setScale(float x, float y, float z) {
   scale.y = y;
   scale.z = z;
 
-  modelMatrixSet = false;
+  setMatricesDirty();
+}
+
+void Transform::setScale(vec3 scale) {
+  this->scale = scale;
+}
+
+vec3 Transform::getPosition() {
+  return position;
+}
+
+Quaternion Transform::getRotation() {
+  return rotation;
+}
+
+vec3 Transform::getScale() {
+  return scale;
 }
 
 void Transform::move(float x, float y, float z) {
@@ -37,50 +58,14 @@ void Transform::move(float x, float y, float z) {
   position.y += y;
   position.z += z;
 
-  modelMatrixSet = false;
+  setMatricesDirty();
 }
 
 void Transform::move(vec3 offset) {
   position += offset;
 
-  modelMatrixSet = false;
+  setMatricesDirty();
 }
-
-void Transform::rotate(float x, float y, float z) {
-  rotation.x += x;
-  rotation.y += y;
-  rotation.z += z;
-
-  modelMatrixSet = false;
-}
-
-mat4 Transform::rotationMat() {
-  auto thetaX = glm::radians(rotation.x);
-  auto thetaY = glm::radians(rotation.y);
-  auto thetaZ = glm::radians(rotation.z);
-
-  mat4 rotx(1.f, 0.f,               0.f,              0.f,
-            0.f, glm::cos(thetaX),  glm::sin(thetaX),  0.f,
-            0.f, -glm::sin(thetaX), glm::cos(thetaX), 0.f,
-            0.f, 0.f,               0.f,              1.f);
-
-  mat4 roty(glm::cos(thetaY),  0.f, glm::sin(thetaY), 0.f,
-            0.f,               1.f, 0.f,               0.f,
-            -glm::sin(thetaY), 0.f, glm::cos(thetaY), 0.f,
-            0.f,               0.f, 0.f,              1.f);
-
-  mat4 rotz(glm::cos(thetaZ),  glm::sin(thetaZ), 0.f, 0.f,
-            -glm::sin(thetaZ), glm::cos(thetaZ), 0.f,  0.f,
-            0.f,               0.f,              1.f, 0.f,
-            0.f,               0.f,              0.f, 1.f);
-
-  return rotz * roty * rotx;
-}
-
-vec3 Transform::getPosition() {
-  return position;
-}
-
 
 mat4 Transform::getMatrix() {
   if (modelMatrixSet) return modelMatrix;
@@ -95,7 +80,7 @@ mat4 Transform::getMatrix() {
                    0.f,        0.f,        1.f,        0.f,
                    position.x, position.y, position.z, 1.f);
 
-  mat4 rotation = rotationMat();
+  mat4 rotation = this->rotation.toMatrix();
 
   mat4 transform = translation * rotation * scale;
 
@@ -105,19 +90,32 @@ mat4 Transform::getMatrix() {
   return transform;
 }
 
+mat4 Transform::getInverseMatrix() {
+  if (inverseModelMatrixSet) return inverseModelMatrix;
+
+  mat4 transform = inverse(getMatrix());
+
+  inverseModelMatrix = transform;
+  inverseModelMatrixSet = true;
+
+  return transform;
+}
+
+void Transform::setMatricesDirty() {
+  modelMatrixSet = false;
+  inverseModelMatrixSet = false;
+}
+
 vec3 Transform::forward() {
-  auto forward = glm::vec4(0.f, 0.f, 1.f, 1.f);
-  return rotationMat() * forward;
+  return rotation * -glm::vec3forward;
 }
 
 vec3 Transform::up() {
-  auto up = glm::vec4(0.f, 1.f, 0.f, 1.f);
-  return rotationMat() * up;
+  return rotation * glm::vec3up;
 }
 
 vec3 Transform::right() {
-  auto right = glm::vec4(1.f, 0.f, 0.f, 1.f);
-  return rotationMat() * right;
+  return rotation * glm::vec3right;
 }
 
 

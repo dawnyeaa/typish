@@ -8,6 +8,7 @@
 #include <glm/glm.hpp>
 #include "transform.h"
 #include "camera.h"
+#include "glmhelpers.h"
 
 #define WINDOW_WIDTH 800
 #define WINDOW_HEIGHT 800
@@ -49,7 +50,7 @@ struct PersProjInfo {
   float zFar = 0.0f;
 };
 
-float FOV = 90.f;
+float FOV = 70.f;
 float zNear = 1.f;
 float zFar = 10.f;
 PersProjInfo persProjInfo = { FOV, WINDOW_WIDTH, WINDOW_HEIGHT, zNear, zFar };
@@ -94,6 +95,7 @@ private:
   float deltaTime;
 
   int windowWidth, windowHeight;
+  int frameWidth, frameHeight;
 };
 
 Engine::Engine() {
@@ -136,12 +138,14 @@ bool Engine::init() {
   }
   glfwMakeContextCurrent(window);
 
+  glfwGetFramebufferSize(window, &frameWidth, &frameHeight);
+
   if (!gladLoadGLLoader((GLADloadproc)glfwGetProcAddress)) {
     cout << "Failed to initialize GLAD" << endl;
     return false;
   }
 
-  glViewport(0, 0, windowWidth, windowHeight);
+  glViewport(0, 0, frameWidth, frameHeight);
 
   glfwSetWindowUserPointer(window, this);
 
@@ -156,22 +160,27 @@ bool Engine::init() {
   {
     static_cast<Engine*>(glfwGetWindowUserPointer(w))->mainCam.onKeyboard(w, key, scancode, action, mods);
   };
-
   glfwSetKeyCallback(window, inputfunc);
 
+  glfwSetInputMode(window, GLFW_CURSOR, GLFW_CURSOR_DISABLED);
+  if (glfwRawMouseMotionSupported())
+    glfwSetInputMode(window, GLFW_RAW_MOUSE_MOTION, GLFW_TRUE);
+  else
+    cout << "raw mouse aint supported" << endl;
 
   GLclampf red = 0.0f, green = 0.0f, blue = 0.0f, alpha = 1.0f;
   glClearColor(red, green, blue, alpha);
 
+  // in order to make the engine left handed, change the front face to CW, change the set position to be negative
   glEnable(GL_CULL_FACE);
-  glFrontFace(GL_CW);
+  glFrontFace(GL_CCW);
   glCullFace(GL_BACK);
 
   if (!createCubeVAO()) return false;
 
   glBindVertexArray(cubeVAO);
 
-  cubeTransform.setPosition(0.f, 0.f, 2.f);
+  cubeTransform.setPosition(0.f, 0.f, 0.f);
 
   if (!compileShaders()) return false;
 
@@ -184,9 +193,12 @@ bool Engine::init() {
 void Engine::mainloop() {
   // render loop
   while (!glfwWindowShouldClose(window)) {
+    // update time
+    processTime();
+
     // input
     processInput(window);
-    processTime();
+    mainCam.updateFromInput(window, deltaTime);
 
     // render
     render();
@@ -356,7 +368,24 @@ void Engine::render() {
 
   float YRotationAngle = 1.f;
 
-  cubeTransform.rotate(0.f, YRotationAngle, 0.f);
+  float turnDelta = 0;
+  const float wah = 1.f;
+  vec3 moveDelta = glm::vec3zero;
+  if (glfwGetKey(window, GLFW_KEY_UP)) {
+    moveDelta += cubeTransform.forward() * deltaTime;
+  }
+  if (glfwGetKey(window, GLFW_KEY_DOWN)) {
+    moveDelta -= cubeTransform.forward() * deltaTime;
+  }
+  if (glfwGetKey(window, GLFW_KEY_LEFT)) {
+    turnDelta += 1.f;
+  }
+  if (glfwGetKey(window, GLFW_KEY_RIGHT)) {
+    turnDelta -= 1.f;
+  }
+  cubeTransform.move(moveDelta);
+  cubeTransform.setRotation(cubeTransform.getRotation() * Quaternion::angleAxis(turnDelta, glm::vec3up));
+  // cubeTransform.rotate(0.f, turnDelta, 0.f);
   const mat4 world = cubeTransform.getMatrix();
 
   const mat4 view = mainCam.getMatrix();
@@ -397,8 +426,10 @@ void Engine::processTime() {
 
 void Engine::resizeWindow(GLFWwindow *window, int width, int height) {
   glViewport(0, 0, width, height);
-  windowWidth = width;
-  windowHeight = height;
+  frameWidth = width;
+  frameHeight = height;
+  persProjInfo.Width = width;
+  persProjInfo.Height = height;
 }
 
 int main() {
@@ -436,16 +467,18 @@ static bool readFile(const char* filename, string& outfile) {
 }
 
 static mat4 persProjTransform(const PersProjInfo& p) {
-  const float zRange = p.zNear - p.zFar;
+  // in order to change it to left handed coordinates, swap the far and near in the zrange
+  // change b to be positive, and change w2 to be positive
+  const float zRange = p.zFar - p.zNear;
   const float tanHalfFOV = glm::tan(glm::radians(p.FOV / 2.0f));
   const float ar = p.Width / p.Height;
   const float d = 1.f / tanHalfFOV;
   const float a = (-p.zFar - p.zNear)/zRange;
-  const float b = (2*p.zFar*p.zNear)/zRange;
+  const float b = (-2*p.zFar*p.zNear)/zRange;
 
   glm::mat4x4 projection = glm::mat4x4(d/ar, 0.0f, 0.0f, 0.0f,
                                        0.0f, d,    0.0f,  0.0f,
-                                       0.0f, 0.0f, a,    1.0f,
+                                       0.0f, 0.0f, a,    -1.0f,
                                        0.0f, 0.0f, b,    0.0f);
 
   return projection;
