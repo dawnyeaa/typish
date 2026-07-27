@@ -47,8 +47,21 @@ void Camera::updateFromInput(GLFWwindow *window, float deltaTime) {
   // rotate camera with mouseDelta
   mouseDelta *= moveSpeed * lookSpeed * deltaTime;
   auto aim = -transform.forward();
-  aim = Quaternion::angleAxis(-mouseDelta.y, transform.right()) * Quaternion::angleAxis(-mouseDelta.x, glm::vec3up) * aim;
-  transform.setRotation(Quaternion::lookRotation(aim));
+
+  auto right = transform.right();
+
+  auto upAngle = glm::vecAngle(-aim, glm::vec3up)-glm::max(upLookBound, 0.01f);
+  auto downAngle = glm::vecAngle(-aim, -glm::vec3up)-glm::max(downLookBound, 0.01f);
+
+  if (upAngle < -mouseDelta.y) {
+    mouseDelta.y = -upAngle;
+  }
+  else if (downAngle < mouseDelta.y) {
+    mouseDelta.y = downAngle;
+  }
+
+  aim = Rotor3::anglePlane(-mouseDelta.y, right) * Rotor3::anglePlane(-mouseDelta.x, glm::bvup) * aim;
+  transform.setRotation(Rotor3::lookRotation(aim));
 
   lastMousePos = mousePosF;
 }

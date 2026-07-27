@@ -21,6 +21,25 @@ namespace glm {
     auto normalProjected = vecProject(vector, onNormal);
     return vector - normalProjected;
   }
+  static float vecSqrMagnitude(const vec3& vec) {
+    return dot(vec, vec);
+  }
+  static float vecAngle(const vec3& a, const vec3& b) {
+    auto denom = sqrt(vecSqrMagnitude(a) * vecSqrMagnitude(b));
+    if (denom < 1e-15f) return 0.f;
+
+    auto dotp = clamp(dot(a, b), -1.f, 1.f);
+    return degrees(acos(dotp));
+  }
+  static float vecSignedAngle(const vec3& a, const vec3& b, const vec3& axis) {
+    auto unsignedAngle = vecAngle(a, b);
+
+    auto crossX = a.y * b.z - a.z * b.y;
+    auto crossY = a.z * b.x - a.x * b.z;
+    auto crossZ = a.x * b.y - a.y * b.x;
+    auto signMult = sign(axis.x * crossX + axis.y * crossY + axis.z * crossZ);
+    return unsignedAngle * signMult;
+  }
 }
 
 

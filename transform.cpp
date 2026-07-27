@@ -15,8 +15,8 @@ void Transform::setPosition(vec3 pos) {
   setMatricesDirty();
 }
 
-void Transform::setRotation(Quaternion q) {
-  rotation = q;
+void Transform::setRotation(Rotor3 r) {
+  rotation = r;
 
   setMatricesDirty();
 }
@@ -45,7 +45,7 @@ vec3 Transform::getPosition() {
   return position;
 }
 
-Quaternion Transform::getRotation() {
+Rotor3 Transform::getRotation() {
   return rotation;
 }
 

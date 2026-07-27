@@ -19,6 +19,8 @@ public:
   mat4 getMatrix();
 private:
   Transform transform;
+  float upLookBound = 0.1f;
+  float downLookBound = 0.1f;
   float moveSpeed = 5.f;
   float lookSpeed = 10.f;
   glm::vec2 lastMousePos;

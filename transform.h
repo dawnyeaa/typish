@@ -4,7 +4,7 @@
 #include <glm/glm.hpp>
 #include <glm/gtc/matrix_transform.hpp>
 
-#include "quaternion.h"
+#include "rotor.h"
 
 using glm::vec3, glm::vec4, glm::mat4;
 
@@ -17,12 +17,12 @@ public:
   vec3 right();
 
   vec3 getPosition();
-  Quaternion getRotation();
+  Rotor3 getRotation();
   vec3 getScale();
 
   void setPosition(float x, float y, float z);
   void setPosition(vec3 pos);
-  void setRotation(Quaternion q);
+  void setRotation(Rotor3 r);
   void setScale(float scale);
   void setScale(float x, float y, float z);
   void setScale(vec3 scale);
@@ -41,7 +41,7 @@ private:
   bool inverseModelMatrixSet = false;
 
   vec3 position = vec3(0.f, 0.f, 0.f);
-  Quaternion rotation = Quaternion(0.f, 0.f, 0.f, 1.f);
+  Rotor3 rotation = Rotor3(0.f, 0.f, 0.f, 1.f);
   vec3 scale = vec3(1.f, 1.f, 1.f);
 };
 

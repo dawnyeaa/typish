@@ -366,25 +366,22 @@ bool Engine::addShader(GLuint shaderProgram, const char *pShaderText, GLenum sha
 void Engine::render() {
   glClear(GL_COLOR_BUFFER_BIT);
 
-  float YRotationAngle = 1.f;
-
-  float turnDelta = 0;
-  const float wah = 1.f;
+  float turnDelta = 1.f;
   vec3 moveDelta = glm::vec3zero;
-  if (glfwGetKey(window, GLFW_KEY_UP)) {
-    moveDelta += cubeTransform.forward() * deltaTime;
-  }
-  if (glfwGetKey(window, GLFW_KEY_DOWN)) {
-    moveDelta -= cubeTransform.forward() * deltaTime;
-  }
-  if (glfwGetKey(window, GLFW_KEY_LEFT)) {
-    turnDelta += 1.f;
-  }
-  if (glfwGetKey(window, GLFW_KEY_RIGHT)) {
-    turnDelta -= 1.f;
-  }
+  // if (glfwGetKey(window, GLFW_KEY_UP)) {
+  //   moveDelta += cubeTransform.forward() * deltaTime;
+  // }
+  // if (glfwGetKey(window, GLFW_KEY_DOWN)) {
+  //   moveDelta -= cubeTransform.forward() * deltaTime;
+  // }
+  // if (glfwGetKey(window, GLFW_KEY_LEFT)) {
+  //   turnDelta += 1.f;
+  // }
+  // if (glfwGetKey(window, GLFW_KEY_RIGHT)) {
+  //   turnDelta -= 1.f;
+  // }
   cubeTransform.move(moveDelta);
-  cubeTransform.setRotation(cubeTransform.getRotation() * Quaternion::angleAxis(turnDelta, glm::vec3up));
+  cubeTransform.setRotation(cubeTransform.getRotation() * Rotor3::anglePlane(turnDelta, glm::bvup));
   // cubeTransform.rotate(0.f, turnDelta, 0.f);
   const mat4 world = cubeTransform.getMatrix();
 
